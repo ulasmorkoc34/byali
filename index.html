@@ -3,14 +3,86 @@
 </style></head><body>
 <header><div class="brand">ByAli<span style="color:white">.</span></div><div class="sub">INVESTMENT TERMINAL</div></header>
 <main id="home"><section class="hero"><div class="eyebrow">TOPLAM PORTFÖY DEĞERİ</div><div class="total" id="total">₺0,00</div><div class="green" id="net">Net kâr / zarar: ₺0,00</div></section>
-<div class="grid"><div class="stat"><small>Hisse değeri</small><strong id="stocks">₺0</strong></div><div class="stat"><small>Altın değeri</small><strong id="gold">₺0</strong></div></div>
+<div class="grid"><div class="stat"><section class="card">
+  <div class="head">
+    <h2>🟢 Canlı altın piyasası</h2>
+    <button class="btn" onclick="loadGold()">↻ Yenile</button>
+  </div>
+  <small id="goldTime">Fiyatlar yükleniyor...</small>
+  <div id="goldPrices" class="empty">Piyasa verisi bekleniyor...</div>
+</section><small>Hisse değeri</small><strong id="stocks">₺0</strong></div><div class="stat"><small>Altın değeri</small><strong id="gold">₺0</strong></div></div>
 <div class="head"><h2>Portföyüm</h2><small id="count">0 kayıt</small></div><section class="card" id="assets"><div class="empty">Henüz kayıt yok. İlk yatırımını ekle.</div></section>
 <div class="head"><h2>Hızlı işlemler</h2></div><div class="actions"><button class="btn primary" onclick="openForm('Hisse')">＋ Hisse ekle</button><button class="btn" onclick="openForm('Altın')">＋ Altın ekle</button></div>
 <div class="notice">Başlangıç sürümü: fiyatları elle girersin. Canlı BIST/kuyumcu verisi ve otomatik bildirimler sunucu bağlantısı kurulduktan sonra eklenecek.</div></main>
 <section id="alerts" class="hidden"><div class="head"><h2>Kâr hedefleri</h2></div><div class="card muted">Hedef fiyatlarını kayıtlarına ekleyebilirsin. Otomatik fiyat izleme ve bildirimler sonraki sunucu aşamasında etkinleşecek.</div></section>
 <section id="settings" class="hidden"><div class="head"><h2>Ayarlar</h2></div><div class="card"><p class="muted">Veriler bu iPhone'daki Safari'de saklanır. Tarayıcı verilerini silersen kayıtlar silinebilir.</p><button class="btn" onclick="exportData()">Verilerimi dışa aktar</button> <button class="btn" onclick="clearAll()">Tüm kayıtları sil</button></div></section>
 <nav class="tabs"><button class="tab active" onclick="tab('home',this)"><b>⌂</b>Panel</button><button class="tab" onclick="tab('alerts',this)"><b>♧</b>Hedefler</button><button class="tab" onclick="tab('settings',this)"><b>⚙</b>Ayarlar</button></nav>
-<div class="modal" id="modal" onclick="if(event.target===this)closeForm()"><div class="sheet"><h3>Yatırım ekle</h3><div class="field"><label>Tür</label><select id="kind" onchange="labelKind()"><option>Hisse</option><option>Altın</option></select></div><div class="field"><label id="symbolLabel">Hisse kodu</label><input id="symbol" placeholder="THYAO"></div><div class="field"><label>Miktar / lot</label><input id="qty" type="number" step="any"></div><div class="field"><label>Alış fiyatı (TL)</label><input id="buy" type="number" step="any"></div><div class="field"><label>Güncel fiyat (TL) – manuel</label><input id="current" type="number" step="any"></div><div class="field"><label>Hedef satış fiyatı (isteğe bağlı)</label><input id="target" type="number" step="any"></div><div class="row"><button class="btn" onclick="closeForm()">Vazgeç</button><button class="btn primary" onclick="save()">Kaydet</button></div></div></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeForm()"><div class="sheet"><h3>Yatırım ekle</h3><div class="field"><label>Tür</label><select id="kind" onchange="labelKind()"><option>Hisse</option><option>Altın</option></select></div><div class="field"><label id="symbolLabel">Hisse kodu</label><input id="symbol" placeholder="THYAO"></div><div class="field"><label>Miktar / lot</label><input id="qty" type="number" step="any"></div><div class="field"><label>Alış fiyatı (TL)</label><input id="buy" type="number" step="any"></div><div class="field"><label>Güncel fiyat (TL) – manuel</label><input id="current" type="number" step="any" placeholder="Otomatik doldurulur"></div><div class="field"><label>Hedef satış fiyatı (isteğe bağlı)</label><input id="target" type="number" step="any"></div><div class="row"><button class="btn" onclick="closeForm()">Vazgeç</button><button class="btn primary" onclick="save()">Kaydet</button></div></div></div>
 <script>
+const GOLD_API = "https://byali-api.ulasmorkoc34.workers.dev/altin";
+
+let liveGold = {};
+
+async function loadGold() {
+  const box = document.getElementById("goldPrices");
+  const time = document.getElementById("goldTime");
+
+  try {
+    const response = await fetch(GOLD_API);
+    if (!response.ok) throw new Error("API hatası");
+
+    const data = await response.json();
+    if (data.meta?.status !== "success") throw new Error("Veri alınamadı");
+
+    liveGold = {
+      "Gram": data.kurlar.ALTIN,
+      "Has": data.kurlar.ALTIN,
+      "Gram Altın": data.kurlar.ALTIN,
+      ...data.ziynet_ve_diger
+    };
+
+    const names = [
+      "ALTIN", "Çeyrek (Yeni)", "Yarım (Yeni)",
+      "Ziynet Lira (Yeni)", "Cumhuriyet"
+    ];
+
+    box.innerHTML = names.map(name => {
+      const item = name === "ALTIN"
+        ? data.kurlar.ALTIN
+        : data.ziynet_ve_diger?.[name];
+
+      if (!item) return "";
+
+      return `<div class="asset">
+        <b>${name === "ALTIN" ? "Gram Altın" : name}</b>
+        <span class="green">${fmt(item.alis)}</span>
+      </div>`;
+    }).join("");
+
+    time.textContent = "Güncelleme: " + data.meta.tarih;
+
+    A.forEach(a => {
+      if (a.k !== "Altın") return;
+      const item = liveGold[a.n];
+      if (item && item.alis > 0) a.c = item.alis;
+    });
+
+    localStorage.setItem(K, JSON.stringify(A));
+    render();
+
+  } catch (error) {
+    box.textContent = "Fiyatlar şu an alınamadı. Yeniden deneyin.";
+  }
+}
+
+document.getElementById("symbol").addEventListener("change", () => {
+  if (kind.value !== "Altın") return;
+  const item = liveGold[symbol.value.trim()];
+  if (item) current.value = item.alis;
+});
+
+loadGold();
+setInterval(loadGold, 60000);
+
 const K='byali_assets';let A=JSON.parse(localStorage.getItem(K)||'[]');const fmt=n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(n||0);function render(){let v=0,p=0,s=0,g=0;A.forEach(a=>{v+=a.q*a.c;p+=(a.c-a.b)*a.q;if(a.k==='Hisse')s+=a.q*a.c;else g+=a.q*a.c});total.textContent=fmt(v);net.textContent='Net kâr / zarar: '+fmt(p);net.style.color=p>=0?'var(--g)':'#ff7777';stocks.textContent=fmt(s);gold.textContent=fmt(g);count.textContent=A.length+' kayıt';assets.innerHTML=A.length?A.map((a,i)=>`<div class="asset"><div><b>${esc(a.n)}</b><br><small>${a.k} · ${a.q} adet · alış ${fmt(a.b)} · güncel ${fmt(a.c)}${a.t?' · hedef '+fmt(a.t):''}</small></div><div style="text-align:right"><span class="${(a.c-a.b)*a.q>=0?'green':''}">${fmt((a.c-a.b)*a.q)}</span><br><button class="btn" style="padding:5px 8px;margin-top:5px" onclick="del(${i})">Sil</button></div></div>`).join(''):'<div class="empty">Henüz kayıt yok. İlk yatırımını ekle.</div>'}function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function openForm(k){kind.value=k;labelKind();modal.classList.add('open')}function closeForm(){modal.classList.remove('open')}function labelKind(){symbolLabel.textContent=kind.value==='Hisse'?'Hisse kodu (ör. THYAO)':'Altın türü'}function save(){let k=kind.value,n=symbol.value.trim(),q=+qty.value,b=+buy.value,c=+current.value,t=+target.value;if(!n||q<=0||b<=0||c<=0){alert('Lütfen tüm zorunlu alanları doldur.');return}A.push({k,n,q,b,c,t:t||null});localStorage.setItem(K,JSON.stringify(A));['symbol','qty','buy','current','target'].forEach(x=>document.getElementById(x).value='');closeForm();render()}function del(i){if(confirm('Kaydı silmek istiyor musun?')){A.splice(i,1);localStorage.setItem(K,JSON.stringify(A));render()}}function tab(id,el){['home','alerts','settings'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));el.classList.add('active')}function exportData(){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(A,null,2)],{type:'application/json'}));a.href=u;a.download='byali-portfoy.json';a.click();URL.revokeObjectURL(u)}function clearAll(){if(confirm('Tüm kayıtlar silinsin mi?')){A=[];localStorage.removeItem(K);render()}}if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));render();
 </script></body></html>
